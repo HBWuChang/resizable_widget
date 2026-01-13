@@ -1,3 +1,4 @@
+[原项目](https://github.com/ibako/resizable_widget)
 # resizable_widget
 修改一些，加入最大最小宽度限制功能
 
