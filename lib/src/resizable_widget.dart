@@ -26,6 +26,12 @@ class ResizableWidget extends StatefulWidget {
   final List<double>? maxWidths;
   final List<double>? minWidths;
 
+  /// Child indexes whose width should be kept when the available size extends.
+  ///
+  /// The index is based on [children] (separator widgets are not counted).
+  /// This behavior is only applied when the total available size becomes larger.
+  final Set<int>? keepWidthWhenExtended;
+
   /// When set to true, creates horizontal separators.
   @Deprecated('Use [isHorizontalSeparator] instead')
   final bool isColumnChildren;
@@ -58,6 +64,7 @@ class ResizableWidget extends StatefulWidget {
     this.percentages,
     this.maxWidths,
     this.minWidths,
+    this.keepWidthWhenExtended,
     @Deprecated('Use [isHorizontalSeparator] instead')
     this.isColumnChildren = false,
     this.isHorizontalSeparator = false,
@@ -72,6 +79,9 @@ class ResizableWidget extends StatefulWidget {
         percentages!.reduce((value, element) => value + element) == 1);
     assert(maxWidths == null || maxWidths!.length == children.length);
     assert(minWidths == null || minWidths!.length == children.length);
+    assert(keepWidthWhenExtended == null ||
+      keepWidthWhenExtended!
+        .every((index) => index >= 0 && index < children.length));
   }
 
   @override

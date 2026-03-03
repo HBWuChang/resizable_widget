@@ -1,7 +1,7 @@
 [原项目](https://github.com/ibako/resizable_widget)
 # resizable_widget
 修改一些，加入最大最小宽度限制功能
-
+`keepWidthWhenExtended`:“整体可用空间变大”时,优先保持这些下标对应 child 的宽度不变。
 `ResizableWidget` enables users to resize the internal widgets by dragging.
 
 This package contains simple APIs, but if needed, you can customize `ResizableWidget` flexibly.
@@ -31,6 +31,7 @@ class MyPage extends StatelessWidget {
         separatorColor: Colors.white12, // optional
         separatorSize: 4,               // optional
         percentages: [0.2, 0.5, 0.3],   // optional
+        keepWidthWhenExtended: {1},     // optional
         onResized: (infoList) =>        // optional
             print(infoList.map((x) => '(${x.size}, ${x.percentage}%)').join(", ")),
       ),

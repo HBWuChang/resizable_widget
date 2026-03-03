@@ -6,6 +6,7 @@ class ResizableWidgetArgsInfo {
   final List<double>? percentages;
   final List<double>? maxWidths;
   final List<double>? minWidths;
+  final Set<int>? keepWidthWhenExtended;
   final bool isHorizontalSeparator;
   final bool isDisabledSmartHide;
   final double separatorSize;
@@ -17,6 +18,7 @@ class ResizableWidgetArgsInfo {
         percentages = widget.percentages,
         maxWidths = widget.maxWidths,
         minWidths = widget.minWidths,
+        keepWidthWhenExtended = widget.keepWidthWhenExtended,
         isHorizontalSeparator =
             // TODO: delete the deprecated member on the next minor update.
             // ignore: deprecated_member_use_from_same_package

@@ -52,14 +52,45 @@ class ResizableWidgetModel {
       return;
     }
 
+    final previousRemain = maxSizeWithoutSeparators;
+    final previousChildSizes = <int, double>{};
+    var previousChildIndex = 0;
+    for (var c in children) {
+      if (c.widget is Separator) {
+        continue;
+      }
+      if (c.size != null) {
+        previousChildSizes[previousChildIndex] = c.size!;
+      }
+      previousChildIndex++;
+    }
+
     maxSize = max;
     final remain = maxSizeWithoutSeparators!;
 
+    final shouldKeepWidthWhenExtended =
+        previousRemain != null &&
+            remain > previousRemain &&
+            (_info.keepWidthWhenExtended?.isNotEmpty ?? false);
+
+    if (shouldKeepWidthWhenExtended) {
+      final applied = _setSizeKeepWidthWhenExtended(remain, previousChildSizes);
+      if (!applied) {
+        _setSizeWithPercentages(remain);
+      }
+    } else {
+      _setSizeWithPercentages(remain);
+    }
+
+    _updatePercentages(remain);
+  }
+
+  void _setSizeWithPercentages(double remain) {
     // First pass: calculate sizes based on percentages and apply constraints
     double totalAllocatedSize = 0;
     List<ResizableWidgetChildData> constrainedChildren = [];
     List<ResizableWidgetChildData> flexibleChildren = [];
-    
+
     for (var c in children) {
       if (c.widget is Separator) {
         c.percentage = 0;
@@ -77,10 +108,10 @@ class ResizableWidgetModel {
           calculatedSize = c.maxWidth!;
           isConstrained = true;
         }
-        
+
         c.size = calculatedSize;
         totalAllocatedSize += calculatedSize;
-        
+
         if (isConstrained) {
           constrainedChildren.add(c);
         } else {
@@ -103,10 +134,10 @@ class ResizableWidgetModel {
         if (c.maxWidth != null && c.maxWidth! > 0 && newSize > c.maxWidth!) {
           newSize = c.maxWidth!;
         }
-        
+
         c.size = newSize;
       }
-      
+
       // If redistribution caused some flexible widgets to become constrained,
       // redistribute again for the truly flexible ones
       double totalFlexibleSize = flexibleChildren.fold<double>(0, (sum, c) => sum + c.size!);
@@ -136,13 +167,155 @@ class ResizableWidgetModel {
         }
       }
     }
-    
-    // Update percentages based on final sizes
+
+    // Keep for backward compatibility; value is not used.
+    // ignore: unused_local_variable
+    constrainedChildren;
+  }
+
+  bool _setSizeKeepWidthWhenExtended(
+      double remain, Map<int, double> previousChildSizes) {
+    final keepSet = _info.keepWidthWhenExtended;
+    if (keepSet == null || keepSet.isEmpty) {
+      return false;
+    }
+
+    final flexibleChildren = <ResizableWidgetChildData>[];
+    final flexibleWeights = <ResizableWidgetChildData, double>{};
+    var fixedSum = 0.0;
+    var childIndex = 0;
+
     for (var c in children) {
-      if (c.widget is! Separator) {
-        c.percentage = c.size! / remain;
-        c.defaultPercentage = c.percentage;
+      if (c.widget is Separator) {
+        c.percentage = 0;
+        c.size = _info.separatorSize;
+        continue;
       }
+
+      final previousSize = previousChildSizes[childIndex];
+      final shouldKeep = keepSet.contains(childIndex) && previousSize != null;
+      if (shouldKeep) {
+        final keptSize = _clampSize(c, previousSize!);
+        c.size = keptSize;
+        fixedSum += keptSize;
+      } else {
+        flexibleChildren.add(c);
+        final fallbackSize = remain * (c.percentage ?? 0);
+        final baseWeight = previousSize ?? fallbackSize;
+        flexibleWeights[c] = baseWeight > 0 ? baseWeight : 1;
+      }
+
+      childIndex++;
+    }
+
+    final remainForFlexible = remain - fixedSum;
+    if (remainForFlexible < 0) {
+      return false;
+    }
+
+    if (flexibleChildren.isEmpty) {
+      return false;
+    }
+
+    _distributeWithConstraints(
+      targets: flexibleChildren,
+      weights: flexibleWeights,
+      totalSize: remainForFlexible,
+    );
+
+    return true;
+  }
+
+  void _distributeWithConstraints({
+    required List<ResizableWidgetChildData> targets,
+    required Map<ResizableWidgetChildData, double> weights,
+    required double totalSize,
+  }) {
+    const epsilon = 0.01;
+    final pending = List<ResizableWidgetChildData>.from(targets);
+    var remaining = totalSize;
+    var guard = 0;
+
+    while (pending.isNotEmpty && guard < 24) {
+      guard++;
+      var weightSum = 0.0;
+      for (var c in pending) {
+        final w = weights[c] ?? 1;
+        weightSum += w > 0 ? w : 1;
+      }
+
+      final nextPending = <ResizableWidgetChildData>[];
+      var hasClamped = false;
+
+      for (var c in pending) {
+        final rawWeight = weights[c] ?? 1;
+        final normalizedWeight = rawWeight > 0 ? rawWeight : 1;
+        final proposedSize = remaining * normalizedWeight / weightSum;
+        final clampedSize = _clampSize(c, proposedSize);
+        final isClamped = (clampedSize - proposedSize).abs() > epsilon;
+
+        if (isClamped) {
+          c.size = clampedSize;
+          remaining -= clampedSize;
+          hasClamped = true;
+        } else {
+          nextPending.add(c);
+        }
+      }
+
+      if (!hasClamped) {
+        for (var c in pending) {
+          final rawWeight = weights[c] ?? 1;
+          final normalizedWeight = rawWeight > 0 ? rawWeight : 1;
+          c.size = _clampSize(c, remaining * normalizedWeight / weightSum);
+        }
+        return;
+      }
+
+      pending
+        ..clear()
+        ..addAll(nextPending);
+
+      if (remaining <= epsilon) {
+        for (var c in pending) {
+          c.size = _clampSize(c, 0);
+        }
+        return;
+      }
+    }
+
+    if (pending.isNotEmpty) {
+      var weightSum = 0.0;
+      for (var c in pending) {
+        final rawWeight = weights[c] ?? 1;
+        weightSum += rawWeight > 0 ? rawWeight : 1;
+      }
+      for (var c in pending) {
+        final rawWeight = weights[c] ?? 1;
+        final normalizedWeight = rawWeight > 0 ? rawWeight : 1;
+        c.size = _clampSize(c, remaining * normalizedWeight / weightSum);
+      }
+    }
+  }
+
+  double _clampSize(ResizableWidgetChildData child, double size) {
+    var result = size;
+    if (child.minWidth != null && result < child.minWidth!) {
+      result = child.minWidth!;
+    }
+    if (child.maxWidth != null && child.maxWidth! > 0 && result > child.maxWidth!) {
+      result = child.maxWidth!;
+    }
+    return result;
+  }
+
+  void _updatePercentages(double remain) {
+    for (var c in children) {
+      if (c.widget is Separator) {
+        continue;
+      }
+      c.percentage = c.size! / remain;
+      c.defaultPercentage = c.percentage;
     }
   }
 
