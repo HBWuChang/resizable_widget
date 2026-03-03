@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:resizable_widget/src/resizable_widget_args_info.dart';
 import 'resizable_widget_child_data.dart';
 import 'resizable_widget_controller.dart';
@@ -98,6 +99,42 @@ class _ResizableWidgetState extends State<ResizableWidget> {
 
     _info = ResizableWidgetArgsInfo(widget);
     _controller = ResizableWidgetController(_info);
+  }
+
+  @override
+  void didUpdateWidget(covariant ResizableWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (_shouldRecreateController(oldWidget, widget)) {
+      _controller.dispose();
+      _info = ResizableWidgetArgsInfo(widget);
+      _controller = ResizableWidgetController(_info);
+      return;
+    }
+
+    _info = ResizableWidgetArgsInfo(widget);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool _shouldRecreateController(
+      ResizableWidget oldWidget, ResizableWidget newWidget) {
+    return !listEquals(oldWidget.children, newWidget.children) ||
+        !listEquals(oldWidget.percentages, newWidget.percentages) ||
+        !listEquals(oldWidget.maxWidths, newWidget.maxWidths) ||
+        !listEquals(oldWidget.minWidths, newWidget.minWidths) ||
+        !setEquals(oldWidget.keepWidthWhenExtended,
+            newWidget.keepWidthWhenExtended) ||
+        oldWidget.isColumnChildren != newWidget.isColumnChildren ||
+        oldWidget.isHorizontalSeparator != newWidget.isHorizontalSeparator ||
+        oldWidget.isDisabledSmartHide != newWidget.isDisabledSmartHide ||
+        oldWidget.separatorSize != newWidget.separatorSize ||
+        oldWidget.separatorColor != newWidget.separatorColor ||
+        oldWidget.onResized != newWidget.onResized;
   }
 
   @override

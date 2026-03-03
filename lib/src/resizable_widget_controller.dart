@@ -40,4 +40,8 @@ class ResizableWidgetController {
   Widget _separatorFactory(SeparatorArgsBasicInfo basicInfo) {
     return Separator(SeparatorArgsInfo(this, basicInfo));
   }
+
+  void dispose() {
+    eventStream.close();
+  }
 }

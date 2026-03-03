@@ -28,6 +28,18 @@ class _SeparatorState extends State<Separator> {
   }
 
   @override
+  void didUpdateWidget(covariant Separator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    _info = widget.info;
+    if (oldWidget.info.index != widget.info.index ||
+        oldWidget.info.parentController != widget.info.parentController) {
+      _controller =
+          SeparatorController(widget.info.index, widget.info.parentController);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => GestureDetector(
         child: MouseRegion(
           cursor: _info.isHorizontalSeparator
