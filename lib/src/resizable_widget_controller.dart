@@ -21,6 +21,10 @@ class ResizableWidgetController {
     _model.callOnResized();
   }
 
+  void updateArgs(ResizableWidgetArgsInfo info) {
+    _model.updateArgs(info);
+  }
+
   void resize(int separatorIndex, Offset offset) {
     _model.resize(separatorIndex, offset);
 

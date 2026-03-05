@@ -8,7 +8,7 @@ import 'widget_size_info.dart';
 typedef SeparatorFactory = Widget Function(SeparatorArgsBasicInfo basicInfo);
 
 class ResizableWidgetModel {
-  final ResizableWidgetArgsInfo _info;
+  ResizableWidgetArgsInfo _info;
   final children = <ResizableWidgetChildData>[];
   double? maxSize;
   double? get maxSizeWithoutSeparators => maxSize == null
@@ -16,6 +16,22 @@ class ResizableWidgetModel {
       : maxSize! - (children.length ~/ 2) * _info.separatorSize;
 
   ResizableWidgetModel(this._info);
+
+  void updateArgs(ResizableWidgetArgsInfo info) {
+    _info = info;
+
+    var childIndex = 0;
+    for (var c in children) {
+      if (c.widget is Separator) {
+        continue;
+      }
+
+      c.widget = info.children[childIndex];
+      c.minWidth = info.minWidths?[childIndex];
+      c.maxWidth = info.maxWidths?[childIndex];
+      childIndex++;
+    }
+  }
 
   void init(SeparatorFactory separatorFactory) {
     final originalChildren = _info.children;
@@ -25,8 +41,7 @@ class ResizableWidgetModel {
     for (var i = 0; i < size - 1; i++) {
       children.add(ResizableWidgetChildData(
           originalChildren[i], originalPercentages[i],
-          minWidth: _info.minWidths?[i],
-          maxWidth: _info.maxWidths?[i]));
+          minWidth: _info.minWidths?[i], maxWidth: _info.maxWidths?[i]));
       children.add(ResizableWidgetChildData(
           separatorFactory.call(SeparatorArgsBasicInfo(
             2 * i + 1,
@@ -68,10 +83,9 @@ class ResizableWidgetModel {
     maxSize = max;
     final remain = maxSizeWithoutSeparators!;
 
-    final shouldKeepWidthWhenExtended =
-        previousRemain != null &&
-            remain > previousRemain &&
-            (_info.keepWidthWhenExtended?.isNotEmpty ?? false);
+    final shouldKeepWidthWhenExtended = previousRemain != null &&
+        remain > previousRemain &&
+        (_info.keepWidthWhenExtended?.isNotEmpty ?? false);
 
     if (shouldKeepWidthWhenExtended) {
       final applied = _setSizeKeepWidthWhenExtended(remain, previousChildSizes);
@@ -97,14 +111,16 @@ class ResizableWidgetModel {
         c.size = _info.separatorSize;
       } else {
         var calculatedSize = remain * c.percentage!;
-        
+
         // Check if this widget will be constrained
         bool isConstrained = false;
         if (c.minWidth != null && calculatedSize < c.minWidth!) {
           calculatedSize = c.minWidth!;
           isConstrained = true;
         }
-        if (c.maxWidth != null && c.maxWidth! > 0 && calculatedSize > c.maxWidth!) {
+        if (c.maxWidth != null &&
+            c.maxWidth! > 0 &&
+            calculatedSize > c.maxWidth!) {
           calculatedSize = c.maxWidth!;
           isConstrained = true;
         }
@@ -119,14 +135,14 @@ class ResizableWidgetModel {
         }
       }
     }
-    
+
     // Second pass: redistribute remaining space to flexible widgets
     double remainingSpace = remain - totalAllocatedSize;
     if (flexibleChildren.isNotEmpty && remainingSpace.abs() > 0.01) {
       double perWidgetExtra = remainingSpace / flexibleChildren.length;
       for (var c in flexibleChildren) {
         var newSize = c.size! + perWidgetExtra;
-        
+
         // Apply constraints again after redistribution
         if (c.minWidth != null && newSize < c.minWidth!) {
           newSize = c.minWidth!;
@@ -140,10 +156,14 @@ class ResizableWidgetModel {
 
       // If redistribution caused some flexible widgets to become constrained,
       // redistribute again for the truly flexible ones
-      double totalFlexibleSize = flexibleChildren.fold<double>(0, (sum, c) => sum + c.size!);
-      double secondPassRemainingSpace = remain - totalAllocatedSize - (totalFlexibleSize - 
-          flexibleChildren.fold<double>(0, (sum, c) => sum + (remain * c.percentage!)));
-      
+      double totalFlexibleSize =
+          flexibleChildren.fold<double>(0, (sum, c) => sum + c.size!);
+      double secondPassRemainingSpace = remain -
+          totalAllocatedSize -
+          (totalFlexibleSize -
+              flexibleChildren.fold<double>(
+                  0, (sum, c) => sum + (remain * c.percentage!)));
+
       if (secondPassRemainingSpace.abs() > 0.01) {
         List<ResizableWidgetChildData> trulyFlexible = [];
         for (var c in flexibleChildren) {
@@ -158,9 +178,10 @@ class ResizableWidgetModel {
             trulyFlexible.add(c);
           }
         }
-        
+
         if (trulyFlexible.isNotEmpty) {
-          double perWidgetExtra2 = secondPassRemainingSpace / trulyFlexible.length;
+          double perWidgetExtra2 =
+              secondPassRemainingSpace / trulyFlexible.length;
           for (var c in trulyFlexible) {
             c.size = c.size! + perWidgetExtra2;
           }
@@ -303,7 +324,9 @@ class ResizableWidgetModel {
     if (child.minWidth != null && result < child.minWidth!) {
       result = child.minWidth!;
     }
-    if (child.maxWidth != null && child.maxWidth! > 0 && result > child.maxWidth!) {
+    if (child.maxWidth != null &&
+        child.maxWidth! > 0 &&
+        result > child.maxWidth!) {
       result = child.maxWidth!;
     }
     return result;
@@ -337,11 +360,12 @@ class ResizableWidgetModel {
           _info.isHorizontalSeparator
               ? Offset(0, -rightChange)
               : Offset(-rightChange, 0));
-      
+
       // Apply limited change that both sides can accommodate
-      final limitedChange = (leftChange.abs() < rightChange.abs() 
-          ? leftChange 
-          : -rightChange) * (leftChange.sign + rightChange.sign).abs() / 2;
+      final limitedChange =
+          (leftChange.abs() < rightChange.abs() ? leftChange : -rightChange) *
+              (leftChange.sign + rightChange.sign).abs() /
+              2;
       _resizeImpl(
           separatorIndex - 1,
           _info.isHorizontalSeparator
@@ -402,20 +426,22 @@ class ResizableWidgetModel {
   double _resizeImpl(int widgetIndex, Offset offset) {
     final size = children[widgetIndex].size ?? 0;
     var newSize = size + (_info.isHorizontalSeparator ? offset.dy : offset.dx);
-    
+
     // Apply min/max constraints
     final child = children[widgetIndex];
     if (child.minWidth != null && newSize < child.minWidth!) {
       newSize = child.minWidth!;
     }
-    if (child.maxWidth != null && child.maxWidth! > 0 && newSize > child.maxWidth!) {
+    if (child.maxWidth != null &&
+        child.maxWidth! > 0 &&
+        newSize > child.maxWidth!) {
       newSize = child.maxWidth!;
     }
-    
+
     children[widgetIndex].size = newSize;
     children[widgetIndex].percentage =
         children[widgetIndex].size! / maxSizeWithoutSeparators!;
-    
+
     // Return the actual change applied (not the new size)
     return newSize - size;
   }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class ResizableWidgetChildData {
-  final Widget widget;
+  Widget widget;
   double? size;
   double? percentage;
   double? defaultPercentage;

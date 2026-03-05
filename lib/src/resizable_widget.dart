@@ -81,8 +81,8 @@ class ResizableWidget extends StatefulWidget {
     assert(maxWidths == null || maxWidths!.length == children.length);
     assert(minWidths == null || minWidths!.length == children.length);
     assert(keepWidthWhenExtended == null ||
-      keepWidthWhenExtended!
-        .every((index) => index >= 0 && index < children.length));
+        keepWidthWhenExtended!
+            .every((index) => index >= 0 && index < children.length));
   }
 
   @override
@@ -105,14 +105,15 @@ class _ResizableWidgetState extends State<ResizableWidget> {
   void didUpdateWidget(covariant ResizableWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    _info = ResizableWidgetArgsInfo(widget);
+
     if (_shouldRecreateController(oldWidget, widget)) {
       _controller.dispose();
-      _info = ResizableWidgetArgsInfo(widget);
       _controller = ResizableWidgetController(_info);
       return;
     }
 
-    _info = ResizableWidgetArgsInfo(widget);
+    _controller.updateArgs(_info);
   }
 
   @override
@@ -123,18 +124,15 @@ class _ResizableWidgetState extends State<ResizableWidget> {
 
   bool _shouldRecreateController(
       ResizableWidget oldWidget, ResizableWidget newWidget) {
-    return !listEquals(oldWidget.children, newWidget.children) ||
+    return oldWidget.children.length != newWidget.children.length ||
         !listEquals(oldWidget.percentages, newWidget.percentages) ||
         !listEquals(oldWidget.maxWidths, newWidget.maxWidths) ||
         !listEquals(oldWidget.minWidths, newWidget.minWidths) ||
-        !setEquals(oldWidget.keepWidthWhenExtended,
-            newWidget.keepWidthWhenExtended) ||
         oldWidget.isColumnChildren != newWidget.isColumnChildren ||
         oldWidget.isHorizontalSeparator != newWidget.isHorizontalSeparator ||
         oldWidget.isDisabledSmartHide != newWidget.isDisabledSmartHide ||
         oldWidget.separatorSize != newWidget.separatorSize ||
-        oldWidget.separatorColor != newWidget.separatorColor ||
-        oldWidget.onResized != newWidget.onResized;
+        oldWidget.separatorColor != newWidget.separatorColor;
   }
 
   @override
