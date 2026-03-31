@@ -76,13 +76,29 @@ class ResizableWidget extends StatefulWidget {
   }) : super(key: key) {
     assert(children.isNotEmpty);
     assert(percentages == null || percentages!.length == children.length);
-    assert(percentages == null ||
-        percentages!.reduce((value, element) => value + element) == 1);
+    assert(_isValidPercentages(percentages));
     assert(maxWidths == null || maxWidths!.length == children.length);
     assert(minWidths == null || minWidths!.length == children.length);
     assert(keepWidthWhenExtended == null ||
         keepWidthWhenExtended!
             .every((index) => index >= 0 && index < children.length));
+  }
+
+  static bool _isValidPercentages(List<double>? percentages) {
+    if (percentages == null) {
+      return true;
+    }
+    if (percentages.isEmpty) {
+      return false;
+    }
+
+    final sum = percentages.reduce((value, element) => value + element);
+    if (!sum.isFinite) {
+      return false;
+    }
+
+    const epsilon = 1e-6;
+    return (sum - 1).abs() <= epsilon;
   }
 
   @override
